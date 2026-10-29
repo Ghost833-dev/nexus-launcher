@@ -1,13 +1,6 @@
-find_package(CURL REQUIRED)
+add_executable(nexus-cli main.cpp)
 
-add_executable(NexusLauncher
-    main.cpp
-    http_client.cpp
-    version_manifest.cpp
-)
-
-target_link_libraries(NexusLauncher PRIVATE
-    CLI11::CLI11
-    nlohmann_json::nlohmann_json
-    CURL::libcurl
+target_link_libraries(nexus-cli PRIVATE
+  CLI11::CLI11
+  nexus::core
 )
