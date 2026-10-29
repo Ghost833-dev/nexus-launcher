@@ -6,12 +6,14 @@
 #include <string>
 #include <memory>
 
-namespace http {
-
+namespace {
 size_t write_cb(void *contents, size_t size, size_t nmemb, std::string *out) {
   out->append(static_cast<char *>(contents), size * nmemb);
   return size * nmemb;
 }
+} // namespace
+
+namespace http {
 
 CurlGlobal::CurlGlobal() { curl_global_init(CURL_GLOBAL_DEFAULT); }
 CurlGlobal::~CurlGlobal() { curl_global_cleanup(); }
