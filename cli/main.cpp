@@ -1,5 +1,5 @@
 #include "CLI/CLI.hpp"
-#include "version_manifest.h"
+#include <nexus/version_manifest.h>
 #include <exception>
 #include <iostream>
 

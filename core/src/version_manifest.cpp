@@ -1,5 +1,5 @@
-#include "version_manifest.h"
-#include "http_client.h"
+#include <nexus/version_manifest.h>
+#include <nexus/http_client.h>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 
