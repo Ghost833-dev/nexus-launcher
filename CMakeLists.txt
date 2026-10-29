@@ -13,5 +13,7 @@ endif()
 
 find_package(CLI11 REQUIRED)
 find_package(nlohmann_json REQUIRED)
+find_package(CURL REQUIRED)
 
 add_subdirectory(cli)
+add_subdirectory(core)
