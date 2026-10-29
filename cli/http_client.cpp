@@ -18,15 +18,14 @@ CurlGlobal::~CurlGlobal() { curl_global_cleanup(); }
 
 std::string get(const std::string &url) {
   std::unique_ptr<CURL, void(*)(CURL*)> curl(curl_easy_init(), curl_easy_cleanup);
-  if (!curl)
-    throw std::runtime_error("curl_easy_init failed");
+  if (!curl) throw std::runtime_error("curl_easy_init failed");
 
   std::string response;
   curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_cb);
   curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
   curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
-  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "Launcher/0.1.0");
+  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "NexusLauncher/0.1.0");
 
   CURLcode res = curl_easy_perform(curl.get());
   if (res != CURLE_OK) {

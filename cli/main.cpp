@@ -10,10 +10,13 @@ int main(int argc, char **argv) {
 
   // Subcommand show-list
   auto *show_list = app.add_subcommand("show-list", "Show version list");
+
   int limit = 20;
   show_list->add_option("--limit,-n", limit, "How many versions to show");
+
   bool releases_only = false;
   show_list->add_flag("--release-only", releases_only, "Only releases");
+
   show_list->callback([&]() {
     try {
       auto manifest = fetch_version_manifest();
@@ -22,13 +25,9 @@ int main(int argc, char **argv) {
 
       int shown = 0;
       for (const auto &v : manifest.versions) {
-        if(releases_only && v.type != "release") 
-          continue;
-
+        if(releases_only && v.type != "release") continue;
         std::cout << v.type << "\t" << v.id << "\n";
-
-        if (++shown >= limit) 
-          break;
+        if (++shown >= limit) break;
       }
     } catch (const std::exception &e) {
       std::cerr << "Error: " << e.what() << "\n";
