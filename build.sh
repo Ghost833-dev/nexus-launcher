@@ -1,11 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BUILD_DIR="${1:-build}"
-BUILD_TYPE="${2:-Debug}"
+BUILD_TYPE="${1:-Debug}"
+BUILD_DIR="${2:-build-$BUILD_TYPE}"
 
 cmake -B "$BUILD_DIR" \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
 cmake --build "$BUILD_DIR" -j"$(nproc)"
+
+if [[ "$BUILD_TYPE" == "Debug" ]]; then
+  COMPILE_CMD="$BUILD_DIR/compile_commands.json"
+
+  if [[ -f "$COMPILE_CMD" ]]; then
+    if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
+      cp "$COMPILE_CMD" compile_commands.json
+      echo "Updated compile_commands.json in the root (copy for Windows)"
+    else
+      ln -sf "$COMPILE_CMD" compile_commands.json
+      echo "Updated compile_commands.json in the root (symlink)"
+    fi
+  else
+    echo "Warning: $COMPILE_CMD not found. CMake may have failed to generate it"
+  fi
+fi
