@@ -4,7 +4,7 @@
 #include <iostream>
 
 int main(int argc, char **argv) {
-  CLI::App app{"Minecraft launcher"};
+  CLI::App app{"Nexus Minecraft Launcher"};
   app.require_subcommand(0, 1);
   app.set_version_flag("--version", "0.1.0");
 
