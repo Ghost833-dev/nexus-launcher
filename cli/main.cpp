@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
   });
 
   CLI11_PARSE(app, argc, argv);
-  if (app.count_all() == 0) {
+  if (argc == 1) {
     std::cout << app.help() << "\n";
   }
 
