@@ -1,0 +1,7 @@
+#pragma once
+#include <string>
+
+namespace nexus {
+std::string download_version_manifest(const std::string &id,
+                                      const std::string &game_dir);
+} // namespace nexus
