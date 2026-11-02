@@ -54,6 +54,24 @@ int main(int argc, char **argv) {
     }
   });
 
+  // Subcommand download-client
+  auto *download_client = app.add_subcommand("download-client", "Download the client jar");
+
+  std::string client_id{};
+  download_client->add_option("--id", client_id, "Version ID (e.g. 1.21.4)")->required();
+
+  std::string client_dir{"."};
+  download_client->add_option("--dir", client_dir, "Game directory")->capture_default_str();
+
+  download_client->callback([&]() {
+    try {
+      std::string saved = nexus::download_client_jar(client_id, client_dir);
+      std::cout << "Saved: " << saved << "\n";
+    } catch (const std::exception &e) {
+      std::cerr << "Error: " << e.what() << "\n";
+    }
+  });
+
   CLI11_PARSE(app, argc, argv);
   if (argc == 1) {
     std::cout << app.help() << "\n";
