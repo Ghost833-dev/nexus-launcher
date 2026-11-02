@@ -1,6 +1,7 @@
 add_library(nexus-core STATIC
   src/http_client.cpp
   src/version_manifest.cpp
+  src/downloader.cpp
 )
 
 target_include_directories(nexus-core PUBLIC
