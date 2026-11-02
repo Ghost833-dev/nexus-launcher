@@ -1,7 +1,9 @@
 #include "CLI/CLI.hpp"
+#include "nexus/downloader.h"
 #include <nexus/version_manifest.h>
 #include <exception>
 #include <iostream>
+#include <string>
 
 int main(int argc, char **argv) {
   CLI::App app{"Nexus Minecraft Launcher"};
@@ -34,10 +36,22 @@ int main(int argc, char **argv) {
     }
   });
 
-  // Subcommand download-version
-  auto *download_list = app.add_subcommand("download-version", "Download the selected version");
-  download_list->callback([]() {
-    std::cout << "Selected version downloaded\n";
+  // Subcommand download
+  auto *download = app.add_subcommand("download-version", "Download the selected version");
+
+  std::string id{};
+  download->add_option("--id", id, "Version ID (e.g. 1.21.4)")->required();
+
+  std::string dir{"."};
+  download->add_option("--dir", dir, "Download path")->capture_default_str();
+
+  download->callback([&]() {
+    try {
+      std::string saved = nexus::download_version_manifest(id, dir);
+      std::cout << "Saved: " << saved << "\n";
+    } catch (const std::exception &e) {
+      std::cerr << "Error: " << e.what() << "\n";
+    }
   });
 
   CLI11_PARSE(app, argc, argv);
