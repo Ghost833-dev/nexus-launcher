@@ -9,6 +9,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <stdexcept>
 #include <string>
+#include <unistd.h>
 
 namespace fs = std::filesystem;
 
@@ -202,5 +203,60 @@ void extract_natives(const std::string& id, const std::string& game_dir) {
     }
   }
   std::cout << "Extracted " << extracted << " native archives to " << natives_dir << "\n";
+}
+
+void launch_game(const std::string& id, const std::string& game_dir) {
+  fs::path game_path = fs::absolute(game_dir);
+  fs::path version_dir = game_path / "versions" / id;
+  fs::path libs_dir = game_path / "libraries";
+  fs::path natives_dir = version_dir / "natives";
+  fs::path jar_file = version_dir / (id + ".jar");
+
+  std::ifstream ifs(version_dir / (id + ".json"));
+  nlohmann::json j;
+  ifs >> j;
+
+  std::string main_class = j["mainClass"];
+
+  std::string classpath = jar_file.string();
+  for (const auto& lib : j["libraries"]) {
+    if (!lib.contains("downloads") || !lib["downloads"].contains("artifact")) continue;
+    std::string path = lib["downloads"]["artifact"]["path"];
+    if (path.find("natives") == std::string::npos) {
+      classpath += ":" + (libs_dir / path).string();
+    }
+  }
+
+  std::vector<std::string> args;
+  args.push_back("java");
+  args.push_back("-Xmx2048M");
+  args.push_back("-Djava.library.path=" + natives_dir.string());
+  args.push_back("-cp");
+  args.push_back(classpath);
+  args.push_back(main_class);
+  args.push_back("--username");
+  args.push_back("Player");
+  args.push_back("--version");
+  args.push_back(id);
+  args.push_back("--gameDir");
+  args.push_back(game_path.string());
+  args.push_back("--assetsDir");
+  args.push_back((game_path / "assets").string());
+  args.push_back("--assetIndex");
+  args.push_back(j["assetIndex"]["id"].get<std::string>());
+  args.push_back("--uuid");
+  args.push_back("00000000000000000000000000000000");
+  args.push_back("--accessToken");
+  args.push_back("offline");
+
+  std::vector<char*> c_args;
+  for (auto& s : args) c_args.push_back(s.data());
+  c_args.push_back(nullptr);
+
+  std::cout << "Launching Minecraft...\n";
+
+  execvp("java", c_args.data());
+
+  throw std::runtime_error("Failed to execute java. Is Java installed?");
 }
 } // namespace nexus
