@@ -26,6 +26,8 @@ namespace http {
 CurlGlobal::CurlGlobal() { curl_global_init(CURL_GLOBAL_DEFAULT); }
 CurlGlobal::~CurlGlobal() { curl_global_cleanup(); }
 
+std::string user_agent = std::string("NexusLauncher/") + NEXUS_VERSION;
+
 std::string get(const std::string &url) {
   static CurlGlobal guard;
   std::unique_ptr<CURL, void(*)(CURL*)> curl(curl_easy_init(), curl_easy_cleanup);
@@ -36,7 +38,7 @@ std::string get(const std::string &url) {
   curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_cb);
   curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
   curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
-  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "NexusLauncher/0.1.0");
+  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, user_agent.c_str());
 
   CURLcode res = curl_easy_perform(curl.get());
   if (res != CURLE_OK) {
@@ -64,7 +66,7 @@ void download_file(const std::string &url, const std::string &output_path) {
   curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_file_cb);
   curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &out);
   curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
-  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "NexusLauncher/0.1.0");
+  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, user_agent.c_str());
 
   CURLcode res = curl_easy_perform(curl.get());
   if (res != CURLE_OK) {

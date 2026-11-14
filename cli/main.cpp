@@ -8,7 +8,7 @@
 int main(int argc, char **argv) {
   CLI::App app{"Nexus Minecraft Launcher"};
   app.require_subcommand(0, 1);
-  app.set_version_flag("--version", "0.1.0");
+  app.set_version_flag("--version", NEXUS_VERSION);
 
   // Subcommand show-list
   auto *show_list = app.add_subcommand("show-list", "Show version list");
