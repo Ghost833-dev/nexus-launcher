@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
     }
   });
 
-  // Subcommand download
+  // Subcommand download-version
   auto *download = app.add_subcommand("download-version", "Download the selected version");
 
   std::string id{};
@@ -67,6 +67,23 @@ int main(int argc, char **argv) {
     try {
       std::string saved = nexus::download_client_jar(client_id, client_dir);
       std::cout << "Saved: " << saved << "\n";
+    } catch (const std::exception &e) {
+      std::cerr << "Error: " << e.what() << "\n";
+    }
+  });
+
+  // Subcommand download-libraries
+  auto *download_libs = app.add_subcommand("download-libs", "Download libraries for a version");
+
+  std::string libs_id{};
+  download_libs->add_option("--id", libs_id, "Version ID")->required();
+
+  std::string libs_dir{"."};
+  download_libs->add_option("--dir", libs_dir, "Game directory")->capture_default_str();
+
+  download_libs->callback([&]() {
+    try {
+      nexus::download_libraries(libs_id, libs_dir);
     } catch (const std::exception &e) {
       std::cerr << "Error: " << e.what() << "\n";
     }
