@@ -106,6 +106,24 @@ int main(int argc, char **argv) {
     }
   });
 
+  // Subcommand download-assets
+  auto *download_assets_cmd = app.add_subcommand("download-assets", "Download game assets (textures, sounds)");
+
+  std::string assets_id{};
+  download_assets_cmd->add_option("--id", assets_id, "Version ID")->required();
+
+  std::string assets_dir{"."};
+  download_assets_cmd->add_option("--dir", assets_dir, "Game directory")->capture_default_str();
+
+  download_assets_cmd->callback([&]() {
+    try {
+      nexus::download_assets(assets_id, assets_dir);
+    } catch (const std::exception& e) {
+      std::cerr << "Error: " << e.what() << "\n";
+    }
+  });
+
+  // Subcommand launch
   auto *launch = app.add_subcommand("launch", "Launch the game");
 
   std::string launch_id{};
