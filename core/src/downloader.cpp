@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iostream>
 #include <nexus/downloader.h>
 #include <nexus/http_client.h>
 #include <nexus/version_manifest.h>
@@ -120,5 +121,45 @@ bool is_library_allowed(const nlohmann::json &lib) {
     }
   }
   return allowed;
+}
+
+void download_libraries(const std::string &id, const std::string &game_dir) {
+  fs::path version_dir = fs::path(game_dir) / "versions" / id;
+  fs::path json_path = version_dir / (id + ".json");
+  fs::path libs_dir = fs::path(game_dir) / "libraries";
+
+  if (!fs::exists(json_path)) {
+    throw std::runtime_error("Manifest not found. Run download-version first");
+  }
+
+  std::ifstream ifs(json_path);
+  nlohmann::json j;
+  ifs >> j;
+
+  if (!j.contains("libraries")) {
+    throw std::runtime_error("No libraries in manifest");
+  }
+
+  int downloaded = 0;
+  for (const auto &lib : j["libraries"]) {
+    if (!is_library_allowed(lib)) continue;
+    if (!lib.contains("downloads") || !lib["downloads"].contains("artifact")) continue;
+
+    auto artifact = lib["downloads"]["artifact"];
+    std::string path = artifact["path"];
+    std::string url = artifact["url"];
+
+    fs::path out_file = libs_dir / path;
+    fs::create_directories(out_file.parent_path());
+
+    if (fs::exists(out_file)) continue;
+
+    std::cout << "Downloading: " << path << "\n";
+    std::string raw = http::get(url);
+    std::ofstream ofs(out_file, std::ios::binary);
+    ofs.write(raw.data(), static_cast<std::streamsize>(raw.size()));
+    downloaded++;
+  }
+  std::cout << "Libraries downloaded: " << downloaded << "\n";
 }
 } // namespace nexus
