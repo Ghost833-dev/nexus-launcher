@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <unistd.h>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -259,4 +260,71 @@ void launch_game(const std::string& id, const std::string& game_dir) {
 
   throw std::runtime_error("Failed to execute java. Is Java installed?");
 }
+
+void download_assets(const std::string& id, const std::string& game_dir) {
+  fs::path version_dir = fs::path(game_dir) / "versions" / id;
+  fs::path assets_dir = fs::path(game_dir) / "assets";
+  fs::path indexes_dir = assets_dir / "indexes";
+  fs::path objects_dir = assets_dir / "objects";
+  fs::path json_path = version_dir / (id + ".json");
+
+  std::ifstream ifs(json_path);
+  nlohmann::json j;
+  ifs >> j;
+
+  std::string asset_index_id = j["assetIndex"]["id"];
+  std::string asset_index_url = j["assetIndex"]["url"];
+  fs::path index_file = indexes_dir / (asset_index_id + ".json");
+
+  if (!fs::exists(index_file)) {
+    fs::create_directories(indexes_dir);
+    std::cout << "Downloading asset index: " << asset_index_id << "\n";
+    http::download_file(asset_index_url, index_file.string());
+  }
+
+  std::ifstream index_ifs(index_file);
+  nlohmann::json index_json;
+  index_ifs >> index_json;
+
+  struct AssetTask { std::string hash; std::string url; fs::path path; };
+  std::vector<AssetTask> tasks;
+
+  for (auto& [name, obj] : index_json["objects"].items()) {
+    std::string hash = obj["hash"];
+    std::string prefix = hash.substr(0, 2);
+    fs::path obj_path = objects_dir / prefix / hash;
+    
+    if (!fs::exists(obj_path)) {
+      tasks.push_back({
+        hash,
+        "https://resources.download.minecraft.net/" + prefix + "/" + hash,
+        obj_path
+      });
+    }
+  }
+
+  std::cout << "Assets to download: " << tasks.size() << "\n";
+  std::atomic<size_t> current{0};
+  auto worker = [&]() {
+    while (true) {
+      size_t i = current.fetch_add(1);
+      if (i >= tasks.size()) break;
+
+      auto& task = tasks[i];
+      try {
+        fs::create_directories(task.path.parent_path());
+        http::download_file(task.url, task.path.string());
+      } catch (const std::exception& e) {
+        std::cerr << "Failed to download " << task.hash << ": " << e.what() << "\n";
+      }
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (int i = 0; i < 8; ++i) threads.emplace_back(worker);
+  for (auto& t : threads) t.join();
+
+  std::cout << "Assets download complete.\n";
+}
+
 } // namespace nexus
