@@ -162,4 +162,45 @@ void download_libraries(const std::string &id, const std::string &game_dir) {
   }
   std::cout << "Libraries downloaded: " << downloaded << "\n";
 }
+
+void extract_natives(const std::string& id, const std::string& game_dir) {
+  fs::path version_dir = fs::path(game_dir) / "versions" / id;
+  fs::path json_path = version_dir / (id + ".json");
+  fs::path natives_dir = version_dir / "natives";
+
+  if (!fs::exists(json_path)) {
+    throw std::runtime_error("Manifest not found. Run download-version first");
+  }
+
+  std::ifstream ifs(json_path);
+  nlohmann::json j;
+  ifs >> j;
+
+  fs::create_directories(natives_dir);
+
+  int extracted = 0;
+  for (const auto& lib : j["libraries"]) {
+    if (!lib.contains("downloads") || !lib["downloads"].contains("artifact")) continue;
+
+    std::string path = lib["downloads"]["artifact"]["path"];
+    if (path.find("natives") != std::string::npos) {
+      fs::path jar_file = fs::path(game_dir) / "libraries" / path;
+
+      if (!fs::exists(jar_file)) {
+        std::cerr << "Warning: Native jar not found: " << jar_file << "\n";
+        continue;
+      }
+
+      std::string cmd = "unzip -o -q \"" + jar_file.string() + "\" -d \"" + natives_dir.string() + "\"";
+
+      int res = std::system(cmd.c_str());
+      if (res != 0) {
+        std::cerr << "Warning: Failed to extract " << jar_file << "\n";
+      } else {
+        extracted++;
+      }
+    }
+  }
+  std::cout << "Extracted " << extracted << " native archives to " << natives_dir << "\n";
+}
 } // namespace nexus
