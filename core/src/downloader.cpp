@@ -13,8 +13,7 @@ namespace fs = std::filesystem;
 
 namespace nexus {
 
-std::string download_version_manifest(const std::string &id,
-                                      const std::string &game_dir) {
+std::string download_version_manifest(const std::string &id, const std::string &game_dir) {
   auto manifest = fetch_version_manifest();
 
   const VersionEntry *entry = nullptr;
@@ -52,8 +51,7 @@ std::string download_version_manifest(const std::string &id,
   return out_file.string();
 }
 
-std::string download_client_jar(const std::string &id,
-                                const std::string &game_dir) {
+std::string download_client_jar(const std::string &id, const std::string &game_dir) {
   fs::path version_dir = fs::path(game_dir) / "versions" / id;
   fs::path json_path = version_dir / (id + ".json");
 
@@ -87,5 +85,40 @@ std::string download_client_jar(const std::string &id,
   ofs.write(raw.data(), static_cast<std::streamsize>(raw.size()));
 
   return out_file.string();
+}
+
+bool is_library_allowed(const nlohmann::json &lib) {
+  if (!lib.contains("rules")) return true;
+
+  bool allowed = false;
+  for (const auto &rule : lib["rules"]) {
+    std::string action = rule["action"];
+    if (action == "allow") {
+      if (!rule.contains("os")) {
+        allowed = true;
+      } else {
+        std::string os_name = rule["os"]["name"];
+        #ifdef _WIN32
+          if (os_name == "windows") allowed = true;
+        #elif __APPLE__
+          if (os_name == "osx") allowed = true;
+        #elif __linux__
+          if (os_name == "linux") allowed = true;
+        #endif
+      }
+    } else if (action == "disallow") {
+      if (rule.contains("os")) {
+        std::string os_name = rule["os"]["name"];
+        #ifdef _WIN32
+          if (os_name == "windows") allowed = false;
+        #elif __APPLE__
+          if (os_name == "osx") allowed = false;
+        #elif __linux__
+          if (os_name == "linux") allowed = false;
+        #endif
+      }
+    }
+  }
+  return allowed;
 }
 } // namespace nexus
