@@ -89,6 +89,23 @@ int main(int argc, char **argv) {
     }
   });
 
+  // Subcommand extract-natives
+  auto *extract_natives = app.add_subcommand("extract-natives", "Extract native libraries");
+
+  std::string ext_id{};
+  extract_natives->add_option("--id", ext_id, "Version ID")->required();
+
+  std::string ext_dir{"."};
+  extract_natives->add_option("--dir", ext_dir, "Game directory")->capture_default_str();
+
+  extract_natives->callback([&]() {
+    try {
+      nexus::extract_natives(ext_id, ext_dir);
+    } catch (const std::exception& e) {
+      std::cerr << "Error: " << e.what() << "\n";
+    }
+  });
+
   CLI11_PARSE(app, argc, argv);
   if (argc == 1) {
     std::cout << app.help() << "\n";
