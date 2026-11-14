@@ -5,11 +5,19 @@
 #include <stdexcept>
 #include <string>
 #include <memory>
+#include <fstream>
 
 namespace {
 size_t write_cb(void *contents, size_t size, size_t nmemb, std::string *out) {
   out->append(static_cast<char *>(contents), size * nmemb);
   return size * nmemb;
+}
+
+size_t write_file_cb(void *contents, size_t size, size_t nmemb, void *userp) {
+  std::ofstream *out = static_cast<std::ofstream *>(userp);
+  size_t total = size * nmemb;
+  out->write(static_cast<char *>(contents), total);
+  return total;
 }
 } // namespace
 
