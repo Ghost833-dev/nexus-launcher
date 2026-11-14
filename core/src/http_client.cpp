@@ -51,4 +51,30 @@ std::string get(const std::string &url) {
 
   return response;
 }
+
+void download_file(const std::string &url, const std::string &output_path) {
+  static CurlGlobal guard;
+  std::unique_ptr<CURL, void(*)(CURL*)> curl(curl_easy_init(), curl_easy_cleanup);
+  if (!curl) throw std::runtime_error("curl_easy_init failed");
+
+  std::ofstream out(output_path, std::ios::binary);
+  if (!out) throw std::runtime_error("Cannot open file for writing: " + output_path);
+
+  curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+  curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_file_cb);
+  curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &out);
+  curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+  curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "NexusLauncher/0.1.0");
+
+  CURLcode res = curl_easy_perform(curl.get());
+  if (res != CURLE_OK) {
+    throw std::runtime_error(std::string("curl: ") + curl_easy_strerror(res));
+  }
+  
+  long http_code = 0;
+  curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &http_code);
+  if (http_code >= 400) {
+    throw std::runtime_error("http " + std::to_string(http_code) + " for " + url);
+  }
+}
 } // namespace http
