@@ -106,6 +106,22 @@ int main(int argc, char **argv) {
     }
   });
 
+  auto *launch = app.add_subcommand("launch", "Launch the game");
+
+  std::string launch_id{};
+  launch->add_option("--id", launch_id, "Version ID")->required();
+
+  std::string launch_dir{"."};
+  launch->add_option("--dir", launch_dir, "Game directory")->capture_default_str();
+
+  launch->callback([&]() {
+    try {
+      nexus::launch_game(launch_id, launch_dir);
+    } catch (const std::exception& e) {
+      std::cerr << "Error: " << e.what() << "\n";
+    }
+  });
+
   CLI11_PARSE(app, argc, argv);
   if (argc == 1) {
     std::cout << app.help() << "\n";
