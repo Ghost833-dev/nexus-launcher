@@ -18,3 +18,4 @@ find_package(CURL REQUIRED)
 
 add_subdirectory(cli)
 add_subdirectory(core)
+add_subdirectory(gui)
