@@ -11,6 +11,8 @@ qt_add_qml_module(nexus-gui
   VERSION 1.0
   QML_FILES
     qml/Main.qml
+    qml/components/ShowList.qml
+    qml/components/LauncherButton.qml
     # qml/theme/Theme.qml
     # qml/components/NavButton.qml
     # qml/components/InstanceCard.qml
