@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import NexusUI
+import "components"
 
 ApplicationWindow {
     id: root
@@ -11,12 +12,106 @@ ApplicationWindow {
     minimumHeight: 500
     visible: true
     title: "Nexus Launcher"
+    property bool gameDownloaded: true
 
     Image {
-      anchors.fill: parent
-      source: "qrc:/qt/qml/NexusUI/assets/images/background.png"
-      fillMode: Image.PreserveAspectCrop
-      clip: true
-      asynchronous: true
+        anchors.fill: parent
+        source: "qrc:/qt/qml/NexusUI/assets/images/background.png"
+        fillMode: Image.PreserveAspectCrop
+        clip: true
+        asynchronous: true
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: 340
+        height: mainLayout.implicitHeight + 48
+        color: "#A62B2B2B"
+
+        ColumnLayout {
+            id: mainLayout
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 8
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 4
+                Layout.preferredHeight: 1
+                color: "#66FFFFFF"
+            }
+
+            ShowList {
+                id: profileSelector
+                itemsModel: [
+                    {
+                        name: "Player 1"
+                    },
+                    {
+                        name: "Player 2"
+                    }
+                ]
+            }
+
+            ShowList {
+                id: versionSelector
+                itemsModel: [
+                    {
+                        name: "OptiFine 1.13.2"
+                    },
+                    {
+                        name: "Release 1.13.2"
+                    },
+                    {
+                        name: "Forge 1.12.2"
+                    },
+                ]
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                Layout.bottomMargin: 8
+                Layout.preferredHeight: 1
+                color: "#66FFFFFF"
+            }
+
+            LauncherButton {
+                text: root.gameDownloaded ? "Enter the game" : "Install and play"
+                font.pixelSize: 16
+                font.bold: true
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
+                onClicked: {
+                    root.gameDownloaded = !root.gameDownloaded;
+                    console.log("Start clicked");
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                LauncherButton {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    onClicked: console.log("Chat")
+                }
+                LauncherButton {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    onClicked: console.log("Folder")
+                }
+                LauncherButton {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    onClicked: console.log("Refresh")
+                }
+                LauncherButton {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    onClicked: console.log("Menu")
+                }
+            }
+        }
     }
 }
