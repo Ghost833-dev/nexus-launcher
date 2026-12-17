@@ -11,6 +11,7 @@ target_link_libraries(nexus-core PUBLIC
   CURL::libcurl
   nlohmann_json::nlohmann_json
   OpenSSL::Crypto
+  PkgConfig::LIBZIP
 )
 
 add_library(nexus::core ALIAS nexus-core)
