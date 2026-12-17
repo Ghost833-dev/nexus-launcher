@@ -8,7 +8,7 @@ ComboBox {
     Layout.preferredHeight: 34
     property var itemsModel: []
     model: showList.itemsModel
-    displayText: model.length > 0 ? model[currentIndex].name : ""
+    displayText: (model.length > 0 && currentIndex >= 0) ? model[currentIndex].name : "Loading..."
 
     background: Rectangle {
         color: showList.hovered ? "#525252" : "#424242"
