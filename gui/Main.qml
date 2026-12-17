@@ -43,29 +43,26 @@ ApplicationWindow {
 
             ShowList {
                 id: profileSelector
-                itemsModel: [
-                    {
-                        name: "Player 1"
-                    },
-                    {
-                        name: "Player 2"
-                    }
-                ]
+                itemsModel: LauncherBridge.profiles
             }
 
             ShowList {
                 id: versionSelector
-                itemsModel: [
-                    {
-                        name: "OptiFine 1.13.2"
-                    },
-                    {
-                        name: "Release 1.13.2"
-                    },
-                    {
-                        name: "Forge 1.12.2"
-                    },
-                ]
+                itemsModel: LauncherBridge.versions
+            }
+
+            ProgressBar {
+                Layout.fillWidth: true
+                visible: LauncherBridge.isBusy
+                value: LauncherBridge.progress
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: LauncherBridge.statusText !== ""
+                text: LauncherBridge.statusText
+                color: "#BDBDBD"
+                font.pixelSize: 11
+                elide: Text.ElideRight
             }
 
             Rectangle {
@@ -77,15 +74,17 @@ ApplicationWindow {
             }
 
             LauncherButton {
-                text: root.gameDownloaded ? "Enter the game" : "Install and play"
+                enabled: !LauncherBridge.isBusy && versionSelector.currentIndex >= 0
+                text: LauncherBridge.isBusy
+                      ? "Downloading..."
+                      : (LauncherBridge.isVersionInstalled(versionSelector.currentIndex)
+                          ? "Enter the game"
+                          : "Install and play")
                 font.pixelSize: 16
                 font.bold: true
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
-                onClicked: {
-                    root.gameDownloaded = !root.gameDownloaded;
-                    console.log("Start clicked");
-                }
+                onClicked: LauncherBridge.play(profileSelector.currentIndex, versionSelector.currentIndex)
             }
 
             RowLayout {
@@ -99,12 +98,12 @@ ApplicationWindow {
                 LauncherButton {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
-                    onClicked: console.log("Folder")
+                    onClicked: LauncherBridge.openInstanceFolder(versionSelector.currentIndex)                
                 }
                 LauncherButton {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
-                    onClicked: console.log("Refresh")
+                    onClicked: LauncherBridge.refreshVersions()
                 }
                 LauncherButton {
                     Layout.fillWidth: true
