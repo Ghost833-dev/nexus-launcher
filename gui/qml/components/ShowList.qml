@@ -38,7 +38,7 @@ ComboBox {
     popup: Popup {
         y: showList.height + 2
         width: showList.width
-        implicitHeight: contentItem.implicitHeight
+        implicitHeight: Math.min(contentHeight, 240)
         padding: 1
         contentItem: ListView {
             clip: true
