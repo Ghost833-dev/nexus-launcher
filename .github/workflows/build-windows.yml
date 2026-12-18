@@ -42,8 +42,11 @@ jobs:
         run: |
           mkdir -p dist
           cp build-Release/gui/nexus-gui.exe dist/
-          windeployqt6 --qmldir gui dist/nexus-gui.exe
-          ldd dist/nexus-gui.exe | grep '/ucrt64/bin/' | awk '{print $3}' | xargs -I {} cp -n {} dist/
+          windeployqt6 --qmldir gui --qmldir /ucrt64/share/qt6/qml --no-translations dist/nexus-gui.exe
+          find dist -type f \( -name "*.exe" -o -name "*.dll" \) -exec ldd {} + \
+
+            | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u \
+            | xargs -I {} cp -n {} dist/
           cd dist && zip -r ../NexusLauncher-Windows-x64.zip .
 
       - uses: actions/upload-artifact@v4
@@ -56,3 +59,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: NexusLauncher-Windows-x64.zip
+
