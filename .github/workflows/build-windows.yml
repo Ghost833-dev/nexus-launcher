@@ -3,7 +3,11 @@ name: Build Windows
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-win64:
@@ -29,6 +33,7 @@ jobs:
             mingw-w64-ucrt-x86_64-nlohmann-json
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-libzip
+            zip
 
       - name: Build
         run: ./build.sh Release
@@ -39,9 +44,15 @@ jobs:
           cp build-Release/gui/nexus-gui.exe dist/
           windeployqt6 --qmldir gui dist/nexus-gui.exe
           ldd dist/nexus-gui.exe | grep '/ucrt64/bin/' | awk '{print $3}' | xargs -I {} cp -n {} dist/
+          cd dist && zip -r ../NexusLauncher-Windows-x64.zip .
 
       - uses: actions/upload-artifact@v4
         with:
           name: NexusLauncher-Windows-x64
           path: dist/
 
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: NexusLauncher-Windows-x64.zip
