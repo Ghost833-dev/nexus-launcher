@@ -49,18 +49,21 @@ namespace nexus::core {
 
 void GameLauncher::extract_natives(const LaunchProfile &profile,
                                    const fs::path &natives_dir) {
-  fs::create_directories(natives_dir);
+  fs::path java_nat_dir = fs::weakly_canonical(natives_dir / "java");
+  fs::create_directories(java_nat_dir);
+  fs::create_directories(natives_dir / "jna");
+  fs::create_directories(natives_dir / "lwjgl");
+  fs::create_directories(natives_dir / "netty");
 
   for (const auto &lib : profile.libraries) {
-    if (!lib.is_native || !fs::exists(lib.path)) {
+    bool is_nat = lib.is_native || (lib.path.find("natives-") != std::string::npos);
+    if (!is_nat || !fs::exists(lib.path)) {
       continue;
     }
 
     int err = 0;
     zip_t *archive = zip_open(lib.path.c_str(), ZIP_RDONLY, &err);
-    if (!archive) {
-      throw std::runtime_error("Failed to open native archive: " + lib.path);
-    }
+    if (!archive) continue;
 
     zip_int64_t num_entries = zip_get_num_entries(archive, 0);
     for (zip_int64_t i = 0; i < num_entries; ++i) {
@@ -68,13 +71,27 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
       if (!name_cstr) continue;
 
       std::string entry_name(name_cstr);
-
       if (entry_name.back() == '/' || entry_name.starts_with("META-INF/")) {
         continue;
       }
 
-      fs::path out_file = natives_dir / fs::path(entry_name).filename();
+      fs::path entry_path(entry_name);
+      std::string ext = entry_path.extension().string();
+      if (ext != ".dll" && ext != ".so" && ext != ".dylib") {
+        continue;
+      }
 
+#if defined(__x86_64__) || defined(_M_X64)
+      if (entry_name.find("arm64") != std::string::npos || entry_name.find("x86/") != std::string::npos) {
+        continue;
+      }
+#elif defined(__aarch64__) || defined(_M_ARM64)
+      if (entry_name.find("x64") != std::string::npos || entry_name.find("x86/") != std::string::npos) {
+        continue;
+      }
+#endif
+
+      fs::path out_file = java_nat_dir / entry_path.filename();
       zip_file_t *zf = zip_fopen_index(archive, i, 0);
       if (!zf) continue;
 
@@ -84,10 +101,8 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
       while ((bytes_read = zip_fread(zf, buf, sizeof(buf))) > 0) {
         out.write(buf, bytes_read);
       }
-
       zip_fclose(zf);
     }
-
     zip_close(archive);
   }
 }
@@ -101,16 +116,18 @@ std::vector<std::string> GameLauncher::build_command(const LaunchProfile &profil
   const char sep = classpath_separator();
 
   for (const auto &lib : profile.libraries) {
-    if (!lib.is_native && fs::exists(lib.path)) {
+    if (fs::exists(lib.path)) {
       if (!cp.empty()) cp += sep;
       cp += fs::weakly_canonical(lib.path).string();
     }
   }
+
   if (!cp.empty()) cp += sep;
   cp += fs::weakly_canonical(profile.client_jar_path).string();
 
-  fs::path game_dir = settings.game_dir.empty() ? (meta_dir.parent_path() / "instances" / profile.id)
-                                                : fs::path(settings.game_dir);
+  fs::path game_dir = settings.game_dir.empty()
+                          ? (meta_dir.parent_path() / "instances" / profile.id)
+                          : fs::path(settings.game_dir);
   fs::create_directories(game_dir);
 
   std::unordered_map<std::string, std::string> vars = {
@@ -120,13 +137,25 @@ std::vector<std::string> GameLauncher::build_command(const LaunchProfile &profil
       {"assets_root", fs::weakly_canonical(meta_dir / "assets").string()},
       {"assets_index_name", profile.asset_index_id},
       {"auth_uuid", player.uuid.empty() ? "00000000-0000-0000-0000-000000000000" : player.uuid},
-      {"auth_access_token", player.access_token},
+      {"auth_access_token", player.access_token.empty() ? "0" : player.access_token},
       {"user_type", "mojang"},
       {"version_type", "NexusLauncher"},
       {"natives_directory", fs::weakly_canonical(natives_dir).string()},
       {"launcher_name", "NexusLauncher"},
       {"launcher_version", "1.0"},
-      {"classpath", cp}
+      {"classpath", cp},
+      {"clientid", "0"},
+      {"auth_xuid", "0"},
+      {"user_properties", "{}"}
+  };
+
+  auto normalize_arg = [](std::string val) {
+#if defined(_WIN32)
+    if (val.find(":\\") != std::string::npos) {
+      std::replace(val.begin(), val.end(), '/', '\\');
+    }
+#endif
+    return val;
   };
 
   std::vector<std::string> cmd;
@@ -134,17 +163,18 @@ std::vector<std::string> GameLauncher::build_command(const LaunchProfile &profil
   cmd.push_back("-Xmx" + std::to_string(settings.max_ram_mb) + "M");
 
   for (const auto &arg : profile.jvm_args) {
-    cmd.push_back(substitute_vars(arg, vars));
+    cmd.push_back(normalize_arg(substitute_vars(arg, vars)));
   }
 
   cmd.push_back(profile.main_class);
 
   for (const auto &arg : profile.game_args) {
-    cmd.push_back(substitute_vars(arg, vars));
+    cmd.push_back(normalize_arg(substitute_vars(arg, vars)));
   }
 
   return cmd;
 }
+
 
 void GameLauncher::launch(const LaunchProfile &profile,
                           const PlayerProfile &player,

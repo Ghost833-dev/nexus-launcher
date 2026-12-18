@@ -1,14 +1,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
-#include <QQuickWindow>
-#include <QSGRendererInterface>
 
 int main(int argc, char *argv[]) {
-#ifdef _WIN32
-  QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
-#endif
-
   QGuiApplication app(argc, argv);
   QCoreApplication::setApplicationName("NexusLauncher");
   QQuickStyle::setStyle("Basic");

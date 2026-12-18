@@ -49,7 +49,7 @@ bool ProfileResolver::is_rule_allowed(const nlohmann::json &rules_array) {
       }
       if (os.contains("arch")) {
         std::string req_arch = os["arch"].get<std::string>();
-        if (req_arch == "x86" && current_arch_name() != "x86") {
+        if (req_arch != current_arch_name()) {
           match = false;
         }
       }

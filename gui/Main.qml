@@ -12,7 +12,6 @@ ApplicationWindow {
     minimumHeight: 500
     visible: true
     title: "Nexus Launcher"
-    property bool gameDownloaded: true
 
     Image {
         anchors.fill: parent
@@ -56,6 +55,7 @@ ApplicationWindow {
                 visible: LauncherBridge.isBusy
                 value: LauncherBridge.progress
             }
+
             Text {
                 Layout.fillWidth: true
                 visible: LauncherBridge.statusText !== ""
@@ -75,11 +75,13 @@ ApplicationWindow {
 
             LauncherButton {
                 enabled: !LauncherBridge.isBusy && versionSelector.currentIndex >= 0
-                text: LauncherBridge.isBusy
-                      ? "Downloading..."
-                      : (LauncherBridge.isVersionInstalled(versionSelector.currentIndex)
-                          ? "Enter the game"
-                          : "Install and play")
+                text: {
+                    var _versionsSync = LauncherBridge.versions;
+                    if (LauncherBridge.isBusy) {
+                        return "Downloading...";
+                    }
+                    return LauncherBridge.isVersionInstalled(versionSelector.currentIndex) ? "Enter the game" : "Install and play";
+                }
                 font.pixelSize: 16
                 font.bold: true
                 Layout.fillWidth: true

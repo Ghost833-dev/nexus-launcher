@@ -2,8 +2,8 @@ name: Build Windows
 
 on:
   push:
-    branches: [ main, master ]
-    tags: [ 'v*' ]
+    branches: [main, master]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt6-declarative
             mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-tools
             mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-nlohmann-json
             mingw-w64-ucrt-x86_64-openssl
@@ -36,25 +37,32 @@ jobs:
             zip
 
       - name: Build
-        run: ./build.sh Release
+        run: bash ./build.sh Release
 
       - name: Package DLLs
         run: |
           mkdir -p dist
           cp build-Release/gui/nexus-gui.exe dist/
-          windeployqt6 --qmldir gui --qmldir /ucrt64/share/qt6/qml --no-translations dist/nexus-gui.exe
+          DEPLOY_QT=$(command -v windeployqt6 || command -v windeployqt-qt6)
+          "$DEPLOY_QT" --qmldir gui --qmldir /ucrt64/share/qt6/qml --no-translations dist/nexus-gui.exe
           printf "[Paths]\nPrefix = .\nQmlImports = qml\nPlugins = .\n" > dist/qt.conf
-          find dist -type f \( -name "*.exe" -o -name "*.dll" \) -exec ldd {} + | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -I {} cp -n {} dist/
+          while true; do
+            before=$(ls -1 dist/*.dll 2>/dev/null | wc -l)
+            find dist -type f \( -name "*.exe" -o -name "*.dll" \) -exec ldd {} + 2>/dev/null \
+
+              | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r -I {} cp -n {} dist/
+            after=$(ls -1 dist/*.dll 2>/dev/null | wc -l)
+            [ "$before" -eq "$after" ] && break
+          done
           cd dist && zip -r ../NexusLauncher-Windows-x64.zip .
 
       - uses: actions/upload-artifact@v4
         with:
           name: NexusLauncher-Windows-x64
-          path: dist/
+          path: NexusLauncher-Windows-x64.zip
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: NexusLauncher-Windows-x64.zip
-
