@@ -12,13 +12,18 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Debug CACHE STRING "" FORCE)
 endif()
 
-find_package(CLI11 REQUIRED)
+option(BUILD_CLI "Build CLI interface" OFF)
+
 find_package(nlohmann_json REQUIRED)
 find_package(CURL REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBZIP REQUIRED IMPORTED_TARGET libzip)
 
-#add_subdirectory(cli)
+if(BUILD_CLI)
+  find_package(CLI11 REQUIRED)
+  add_subdirectory(cli)
+endif()
+
 add_subdirectory(core)
 add_subdirectory(gui)
