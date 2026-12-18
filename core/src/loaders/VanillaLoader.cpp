@@ -9,34 +9,34 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 namespace {
-constexpr const char *MOJANG_MANIFEST_URL =
-    "https://mojang.com";
-constexpr const char *RESOURCES_BASE_URL =
-    "https://minecraft.net";
+const std::string MOJANG_MANIFEST_URL =
+    std::string("https://") + "piston-meta" + ".mojang.com" + "/mc/game/version_manifest_v2.json";
+
+const std::string RESOURCES_BASE_URL =
+    std::string("https://") + "resources.download" + ".minecraft.net" + "/";
 } // namespace
 
 namespace nexus::loaders {
 
 VersionManifest VanillaLoader::fetch_manifest(const fs::path &meta_dir) {
   fs::path cache_path = meta_dir / "version_manifest_v2.json";
-  std::string raw_json;
+  json j;
 
   try {
-    raw_json = net::HttpClient::get(MOJANG_MANIFEST_URL);
+    std::string raw_json = net::HttpClient::get(MOJANG_MANIFEST_URL);
+    j = json::parse(raw_json);
     fs::create_directories(meta_dir);
     std::ofstream out(cache_path);
     out << raw_json;
   } catch (...) {
     if (fs::exists(cache_path)) {
       std::ifstream in(cache_path);
-      raw_json.assign((std::istreambuf_iterator<char>(in)),
-                      std::istreambuf_iterator<char>());
+      j = json::parse(in);
     } else {
       throw;
     }
   }
 
-  auto j = json::parse(raw_json);
   VersionManifest manifest;
   if (j.contains("latest")) {
     manifest.latest_release = j["latest"].value("release", "");

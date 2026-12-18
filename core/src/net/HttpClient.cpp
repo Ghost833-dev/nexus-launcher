@@ -54,6 +54,7 @@ std::string HttpClient::get(const std::string &url) {
   curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_string_cb);
   curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
   curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+  curl_easy_setopt(curl.get(), CURLOPT_ACCEPT_ENCODING, "");
   curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, ua.c_str());
   curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
 
@@ -98,6 +99,7 @@ void HttpClient::download_file(const std::string &url, const std::filesystem::pa
     curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_file_cb);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &out);
     curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl.get(), CURLOPT_ACCEPT_ENCODING, "");
     curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, ua.c_str());
     curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 15L);
 
