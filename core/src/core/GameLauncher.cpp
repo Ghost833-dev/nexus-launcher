@@ -159,20 +159,57 @@ void GameLauncher::launch(const LaunchProfile &profile,
                                                 : fs::path(settings.game_dir);
 
 #if defined(_WIN32)
-  std::string cmd_line;
-  for (const auto &arg : cmd) {
-    if (!cmd_line.empty()) cmd_line += " ";
-    cmd_line += "\"" + arg + "\"";
+  fs::path argfile_path = game_dir / "nexus_jvm_args.txt";
+  {
+    std::ofstream arg_out(argfile_path, std::ios::binary);
+    for (size_t i = 1; i < cmd.size(); ++i) {
+      std::string escaped = replace_all(cmd[i], "\\", "\\\\");
+      escaped = replace_all(escaped, "\"", "\\\"");
+      arg_out << "\"" << escaped << "\"\n";
+    }
   }
+
+  std::string java_bin = cmd[0];
+  if (java_bin == "java") {
+    java_bin = "javaw.exe";
+  }
+
+  std::string cmd_line =
+      "\"" + java_bin + "\" \"@" + argfile_path.string() + "\"";
+
+  fs::path log_path = game_dir / "minecraft_launch.log";
+  SECURITY_ATTRIBUTES sa{};
+  sa.nLength = sizeof(sa);
+  sa.bInheritHandle = TRUE;
+
+  HANDLE hLog = CreateFileA(log_path.string().c_str(), GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 
   STARTUPINFOA si{};
   si.cb = sizeof(si);
-  PROCESS_INFORMATION pi{};
-
-  if (!CreateProcessA(nullptr, cmd_line.data(), nullptr, nullptr, FALSE,
-                      DETACHED_PROCESS, nullptr, game_dir.string().c_str(), &si, &pi)) {
-    throw std::runtime_error("Failed to start Minecraft process on Windows");
+  if (hLog != INVALID_HANDLE_VALUE) {
+    si.dwFlags |= STARTF_USESTDHANDLES;
+    si.hStdOutput = hLog;
+    si.hStdError = hLog;
   }
+
+  PROCESS_INFORMATION pi{};
+  BOOL ok = CreateProcessA(nullptr, cmd_line.data(), nullptr, nullptr, TRUE,
+                           CREATE_NO_WINDOW, nullptr, game_dir.string().c_str(),
+                           &si, &pi);
+
+  if (hLog != INVALID_HANDLE_VALUE) {
+    CloseHandle(hLog);
+  }
+
+  if (!ok) {
+    DWORD err = GetLastError();
+    throw std::runtime_error(
+        "Failed to start Minecraft on Windows (Win32 error " +
+        std::to_string(err) + ")");
+  }
+
   CloseHandle(pi.hProcess);
   CloseHandle(pi.hThread);
 #else
