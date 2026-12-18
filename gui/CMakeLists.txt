@@ -2,7 +2,7 @@ find_package(Qt6 REQUIRED COMPONENTS Gui Quick Svg)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_executable(nexus-gui
+qt_add_executable(nexus-gui WIN32
   main.cpp
 )
 
