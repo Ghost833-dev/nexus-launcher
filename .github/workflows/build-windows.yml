@@ -48,9 +48,7 @@ jobs:
           printf "[Paths]\nPrefix = .\nQmlImports = qml\nPlugins = .\n" > dist/qt.conf
           while true; do
             before=$(ls -1 dist/*.dll 2>/dev/null | wc -l)
-            find dist -type f \( -name "*.exe" -o -name "*.dll" \) -exec ldd {} + 2>/dev/null \
-
-              | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r -I {} cp -n {} dist/
+            find dist -type f \( -name "*.exe" -o -name "*.dll" \) -exec ldd {} + 2>/dev/null | grep '/ucrt64/bin/' | awk '{print $3}' | sort -u | xargs -r -I {} cp -n {} dist/
             after=$(ls -1 dist/*.dll 2>/dev/null | wc -l)
             [ "$before" -eq "$after" ] && break
           done
