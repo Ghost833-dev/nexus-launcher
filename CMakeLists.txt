@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(NexusLauncher VERSION 0.2.0 LANGUAGES CXX)
+project(NexusLauncher VERSION 1.0.0 LANGUAGES CXX)
 add_compile_definitions(NEXUS_VERSION="${PROJECT_VERSION}")
 
 set(CMAKE_CXX_STANDARD 20)
