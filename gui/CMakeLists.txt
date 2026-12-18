@@ -1,8 +1,8 @@
-find_package(Qt6 REQUIRED COMPONENTS Gui Quick Svg)
+find_package(Qt6 REQUIRED COMPONENTS Gui Quick QuickControls2 Svg)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_executable(nexus-gui
+qt_add_executable(nexus-gui WIN32
   main.cpp
 )
 
@@ -29,6 +29,7 @@ set(QT_QML_GENERATE_QMLLS_INI ON)
 target_link_libraries(nexus-gui PRIVATE
   Qt6::Gui
   Qt6::Quick
+  Qt6::QuickControls2
   Qt6::Svg
   nexus-core
 )
