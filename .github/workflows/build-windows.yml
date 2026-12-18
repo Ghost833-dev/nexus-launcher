@@ -1,0 +1,46 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-win64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-libzip
+
+      - name: Build
+        run: ./build.sh Release
+
+      - name: Package DLLs
+        run: |
+          mkdir -p dist
+          cp build-Release/gui/nexus-gui.exe dist/
+          windeployqt6 --qmldir gui/qml dist/nexus-gui.exe
+          cp /ucrt64/bin/libcurl-4.dll /ucrt64/bin/libzip.dll /ucrt64/bin/libcrypto-3-x64.dll /ucrt64/bin/libssl-3-x64.dll /ucrt64/bin/zlib1.dll /ucrt64/bin/libzstd.dll /ucrt64/bin/libbz2-1.dll /ucrt64/bin/libgcc_s_seh-1.dll /ucrt64/bin/libstdc++-6.dll /ucrt64/bin/libwinpthread-1.dll dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexusLauncher-Windows-x64
+          path: dist/
+
