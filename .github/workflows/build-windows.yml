@@ -24,6 +24,7 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
             mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-nlohmann-json
             mingw-w64-ucrt-x86_64-openssl
@@ -36,8 +37,8 @@ jobs:
         run: |
           mkdir -p dist
           cp build-Release/gui/nexus-gui.exe dist/
-          windeployqt6 --qmldir gui/qml dist/nexus-gui.exe
-          cp /ucrt64/bin/libcurl-4.dll /ucrt64/bin/libzip.dll /ucrt64/bin/libcrypto-3-x64.dll /ucrt64/bin/libssl-3-x64.dll /ucrt64/bin/zlib1.dll /ucrt64/bin/libzstd.dll /ucrt64/bin/libbz2-1.dll /ucrt64/bin/libgcc_s_seh-1.dll /ucrt64/bin/libstdc++-6.dll /ucrt64/bin/libwinpthread-1.dll dist/
+          windeployqt6 --qmldir gui dist/nexus-gui.exe
+          ldd dist/nexus-gui.exe | grep '/ucrt64/bin/' | awk '{print $3}' | xargs -I {} cp -n {} dist/
 
       - uses: actions/upload-artifact@v4
         with:
