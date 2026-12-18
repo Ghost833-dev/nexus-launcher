@@ -105,13 +105,13 @@ ApplicationWindow {
                 LauncherButton {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
-                    iconSource: "qrc:/qt/qml/NexusUI/assets/icons/menu.svg"
+                    iconSource: "qrc:/qt/qml/NexusUI/assets/icons/refresh.svg"
                     onClicked: LauncherBridge.refreshVersions()
                 }
                 LauncherButton {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
-                    iconSource: "qrc:/qt/qml/NexusUI/assets/icons/refresh.svg"
+                    iconSource: "qrc:/qt/qml/NexusUI/assets/icons/menu.svg"
                     onClicked: console.log("Menu")
                 }
             }
