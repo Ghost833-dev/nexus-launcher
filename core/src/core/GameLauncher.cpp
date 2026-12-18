@@ -1,9 +1,11 @@
+#include <algorithm>
 #include "nexus/core/GameLauncher.h"
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <unordered_map>
 #include <zip.h>
+
 
 #if defined(_WIN32)
 #include <windows.h>
