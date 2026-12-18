@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 
 Button {
     id: control
     property url iconSource: ""
     property int iconSize: 20
+    property color iconColor: control.hovered ? "#FFFFFF" : "#D0D0D0"
 
     background: Rectangle {
         implicitWidth: 60
@@ -27,18 +29,23 @@ Button {
             visible: control.text !== ""
             font: control.font
             color: control.enabled ? "#E0E0E0" : "#888888"
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
         }
 
         Image {
+            id: iconImg
             anchors.centerIn: parent
             source: control.iconSource
+            sourceSize: Qt.size(control.iconSize, control.iconSize)
+            visible: false
+        }
+
+        MultiEffect {
+            anchors.fill: iconImg
+            source: iconImg
             visible: control.iconSource !== ""
-            width: control.iconSize
-            height: control.iconSize
-            fillMode: Image.PreserveAspectFit
-            smooth: true
+            brightness: 1.0
+            colorization: 1.0
+            colorizationColor: control.iconColor
         }
     }
 }

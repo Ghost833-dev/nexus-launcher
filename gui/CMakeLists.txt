@@ -18,6 +18,10 @@ qt_add_qml_module(nexus-gui
     components/LauncherButton.qml
   RESOURCES
     assets/images/background.png
+    assets/icons/chat.svg
+    assets/icons/folder.svg
+    assets/icons/refresh.svg
+    assets/icons/menu.svg
 )
 
 set(QT_QML_GENERATE_QMLLS_INI ON)
