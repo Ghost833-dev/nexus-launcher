@@ -51,11 +51,13 @@ namespace nexus::core {
 
 void GameLauncher::extract_natives(const LaunchProfile &profile,
                                    const fs::path &natives_dir) {
-  fs::path java_nat_dir = fs::weakly_canonical(natives_dir / "java");
+  fs::path root_nat_dir = fs::weakly_canonical(natives_dir);
+  fs::path java_nat_dir = root_nat_dir / "java";
+  fs::create_directories(root_nat_dir);
   fs::create_directories(java_nat_dir);
-  fs::create_directories(natives_dir / "jna");
-  fs::create_directories(natives_dir / "lwjgl");
-  fs::create_directories(natives_dir / "netty");
+  fs::create_directories(root_nat_dir / "jna");
+  fs::create_directories(root_nat_dir / "lwjgl");
+  fs::create_directories(root_nat_dir / "netty");
 
   for (const auto &lib : profile.libraries) {
     bool is_nat = lib.is_native || (lib.path.find("natives-") != std::string::npos);
@@ -93,15 +95,19 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
       }
 #endif
 
-      fs::path out_file = java_nat_dir / entry_path.filename();
+      fs::path out_root = root_nat_dir / entry_path.filename();
+      fs::path out_java = java_nat_dir / entry_path.filename();
+
       zip_file_t *zf = zip_fopen_index(archive, i, 0);
       if (!zf) continue;
 
-      std::ofstream out(out_file, std::ios::binary);
+      std::ofstream out1(out_root, std::ios::binary);
+      std::ofstream out2(out_java, std::ios::binary);
       char buf[8192];
       zip_int64_t bytes_read = 0;
       while ((bytes_read = zip_fread(zf, buf, sizeof(buf))) > 0) {
-        out.write(buf, bytes_read);
+        out1.write(buf, bytes_read);
+        out2.write(buf, bytes_read);
       }
       zip_fclose(zf);
     }
