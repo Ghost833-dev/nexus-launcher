@@ -134,6 +134,9 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
   const std::string os_key = "natives-" + current_os_name();
 
   if (version_json.contains("libraries") && version_json["libraries"].is_array()) {
+    const std::string os_name = current_os_name();
+    const std::string arch_bits = (current_arch_name() == "x86") ? "32" : "64";
+
     for (const auto &lib : version_json["libraries"]) {
       if (lib.contains("rules") && !is_rule_allowed(lib["rules"])) {
         continue;
@@ -146,7 +149,8 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
         std::string rel_path = art.value("path", maven_to_path(name));
         fs::path dest = libs_dir / rel_path;
 
-        bool is_native = (rel_path.find("natives-") != std::string::npos);
+        bool is_native = (rel_path.find("natives-") != std::string::npos) ||
+                         (name.find(":natives-") != std::string::npos);
         profile.libraries.push_back({name, dest.string(), art.value("url", ""), art.value("sha1", ""), is_native});
 
         if (art.contains("url")) {
@@ -154,8 +158,14 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
         }
       }
 
-      if (lib.contains("natives") && lib["natives"].contains(current_os_name())) {
-        std::string classifier = lib["natives"][current_os_name()].get<std::string>();
+      if (lib.contains("natives") && lib["natives"].contains(os_name)) {
+        std::string classifier = lib["natives"][os_name].get<std::string>();
+        size_t pos = 0;
+        while ((pos = classifier.find("${arch}", pos)) != std::string::npos) {
+          classifier.replace(pos, 7, arch_bits);
+          pos += arch_bits.length();
+        }
+
         if (lib.contains("downloads") && lib["downloads"].contains("classifiers") &&
             lib["downloads"]["classifiers"].contains(classifier)) {
           const auto &nat = lib["downloads"]["classifiers"][classifier];
@@ -193,6 +203,14 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
       for (const auto &item : args["game"]) {
         if (item.is_string()) {
           profile.game_args.push_back(item.get<std::string>());
+        } else if (item.is_object() && is_rule_allowed(item.value("rules", nlohmann::json::array()))) {
+          if (item["value"].is_string()) {
+            profile.game_args.push_back(item["value"].get<std::string>());
+          } else if (item["value"].is_array()) {
+            for (const auto &v : item["value"]) {
+              profile.game_args.push_back(v.get<std::string>());
+            }
+          }
         }
       }
     }
