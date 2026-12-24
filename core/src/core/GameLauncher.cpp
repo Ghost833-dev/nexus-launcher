@@ -1,11 +1,10 @@
-#include <algorithm>
 #include "nexus/core/GameLauncher.h"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <unordered_map>
 #include <zip.h>
-
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -19,7 +18,8 @@ namespace fs = std::filesystem;
 namespace {
 
 std::string replace_all(std::string str, const std::string &from, const std::string &to) {
-  if (from.empty()) return str;
+  if (from.empty())
+    return str;
   size_t start_pos = 0;
   while ((start_pos = str.find(from, start_pos)) != std::string::npos) {
     str.replace(start_pos, from.length(), to);
@@ -28,8 +28,9 @@ std::string replace_all(std::string str, const std::string &from, const std::str
   return str;
 }
 
-std::string substitute_vars(const std::string &arg,
-                            const std::unordered_map<std::string, std::string> &vars) {
+std::string
+substitute_vars(const std::string &arg,
+                const std::unordered_map<std::string, std::string> &vars) {
   std::string result = arg;
   for (const auto &[key, val] : vars) {
     result = replace_all(result, "${" + key + "}", val);
@@ -67,12 +68,14 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
 
     int err = 0;
     zip_t *archive = zip_open(lib.path.c_str(), ZIP_RDONLY, &err);
-    if (!archive) continue;
+    if (!archive)
+      continue;
 
     zip_int64_t num_entries = zip_get_num_entries(archive, 0);
     for (zip_int64_t i = 0; i < num_entries; ++i) {
       const char *name_cstr = zip_get_name(archive, i, 0);
-      if (!name_cstr) continue;
+      if (!name_cstr)
+        continue;
 
       std::string entry_name(name_cstr);
       if (entry_name.back() == '/' || entry_name.starts_with("META-INF/")) {
@@ -86,11 +89,13 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
       }
 
 #if defined(__x86_64__) || defined(_M_X64)
-      if (entry_name.find("arm64") != std::string::npos || entry_name.find("x86/") != std::string::npos) {
+      if (entry_name.find("arm64") != std::string::npos ||
+          entry_name.find("x86/") != std::string::npos) {
         continue;
       }
 #elif defined(__aarch64__) || defined(_M_ARM64)
-      if (entry_name.find("x64") != std::string::npos || entry_name.find("x86/") != std::string::npos) {
+      if (entry_name.find("x64") != std::string::npos ||
+          entry_name.find("x86/") != std::string::npos) {
         continue;
       }
 #endif
@@ -99,7 +104,8 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
       fs::path out_java = java_nat_dir / entry_path.filename();
 
       zip_file_t *zf = zip_fopen_index(archive, i, 0);
-      if (!zf) continue;
+      if (!zf)
+        continue;
 
       std::ofstream out1(out_root, std::ios::binary);
       std::ofstream out2(out_java, std::ios::binary);
@@ -115,22 +121,23 @@ void GameLauncher::extract_natives(const LaunchProfile &profile,
   }
 }
 
-std::vector<std::string> GameLauncher::build_command(const LaunchProfile &profile,
-                                                     const PlayerProfile &player,
-                                                     const LaunchSettings &settings,
-                                                     const fs::path &meta_dir,
-                                                     const fs::path &natives_dir) {
+std::vector<std::string> GameLauncher::build_command(
+    const LaunchProfile &profile, const PlayerProfile &player,
+    const LaunchSettings &settings, const fs::path &meta_dir,
+    const fs::path &natives_dir) {
   std::string cp;
   const char sep = classpath_separator();
 
   for (const auto &lib : profile.libraries) {
     if (fs::exists(lib.path)) {
-      if (!cp.empty()) cp += sep;
+      if (!cp.empty())
+        cp += sep;
       cp += fs::weakly_canonical(lib.path).string();
     }
   }
 
-  if (!cp.empty()) cp += sep;
+  if (!cp.empty())
+    cp += sep;
   cp += fs::weakly_canonical(profile.client_jar_path).string();
 
   fs::path game_dir = settings.game_dir.empty()
@@ -154,8 +161,7 @@ std::vector<std::string> GameLauncher::build_command(const LaunchProfile &profil
       {"classpath", cp},
       {"clientid", "0"},
       {"auth_xuid", "0"},
-      {"user_properties", "{}"}
-  };
+      {"user_properties", "{}"}};
 
   auto normalize_arg = [](std::string val) {
 #if defined(_WIN32)
@@ -183,7 +189,6 @@ std::vector<std::string> GameLauncher::build_command(const LaunchProfile &profil
   return cmd;
 }
 
-
 void GameLauncher::launch(const LaunchProfile &profile,
                           const PlayerProfile &player,
                           const LaunchSettings &settings,
@@ -191,12 +196,51 @@ void GameLauncher::launch(const LaunchProfile &profile,
   fs::path natives_dir = meta_dir / "versions" / profile.id / "natives";
   extract_natives(profile, natives_dir);
 
-  std::vector<std::string> cmd = build_command(profile, player, settings, meta_dir, natives_dir);
+  std::vector<std::string> cmd =
+      build_command(profile, player, settings, meta_dir, natives_dir);
 
-  fs::path game_dir = settings.game_dir.empty() ? (meta_dir.parent_path() / "instances" / profile.id)
-                                                : fs::path(settings.game_dir);
+  fs::path game_dir = settings.game_dir.empty()
+                          ? (meta_dir.parent_path() / "instances" / profile.id)
+                          : fs::path(settings.game_dir);
 
 #if defined(_WIN32)
+  std::string java_bin = cmd[0];
+  if (java_bin == "java" || java_bin == "javaw" || java_bin == "javaw.exe") {
+    bool found = false;
+    if (const char *jh = std::getenv("JAVA_HOME")) {
+      fs::path p = fs::path(jh) / "bin" / "javaw.exe";
+      if (fs::exists(p)) {
+        java_bin = p.string();
+        found = true;
+      }
+    }
+    if (!found) {
+      const std::vector<fs::path> roots = {
+          "C:/Program Files/Java", "C:/Program Files/Eclipse Adoptium",
+          "C:/Program Files/Microsoft", "C:/Program Files/Zulu"};
+      for (const auto &root : roots) {
+        std::error_code ec;
+        if (!fs::exists(root, ec) || !fs::is_directory(root, ec))
+          continue;
+        std::vector<fs::path> dirs;
+        for (const auto &entry : fs::directory_iterator(root, ec)) {
+          if (fs::exists(entry.path() / "bin" / "javaw.exe", ec)) {
+            dirs.push_back(entry.path() / "bin" / "javaw.exe");
+          }
+        }
+        if (!dirs.empty()) {
+          std::sort(dirs.begin(), dirs.end());
+          java_bin = dirs.back().string();
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found) {
+      java_bin = "javaw.exe";
+    }
+  }
+
   fs::path argfile_path = game_dir / "nexus_jvm_args.txt";
   {
     std::ofstream arg_out(argfile_path, std::ios::binary);
@@ -205,11 +249,6 @@ void GameLauncher::launch(const LaunchProfile &profile,
       escaped = replace_all(escaped, "\"", "\\\"");
       arg_out << "\"" << escaped << "\"\n";
     }
-  }
-
-  std::string java_bin = cmd[0];
-  if (java_bin == "java") {
-    java_bin = "javaw.exe";
   }
 
   std::string cmd_line =
@@ -243,9 +282,8 @@ void GameLauncher::launch(const LaunchProfile &profile,
 
   if (!ok) {
     DWORD err = GetLastError();
-    throw std::runtime_error(
-        "Failed to start Minecraft on Windows (Win32 error " +
-        std::to_string(err) + ")");
+    throw std::runtime_error("Win32 err " + std::to_string(err) +
+                             " | bin: " + java_bin);
   }
 
   CloseHandle(pi.hProcess);
@@ -274,4 +312,3 @@ void GameLauncher::launch(const LaunchProfile &profile,
 }
 
 } // namespace nexus::core
-
