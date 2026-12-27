@@ -1,4 +1,5 @@
 #include "nexus/loaders/ForgeLoader.h"
+#include "nexus/core/JavaManager.h"
 #include "nexus/core/ProfileResolver.h"
 #include "nexus/loaders/VanillaLoader.h"
 #include "nexus/net/HttpClient.h"
@@ -6,6 +7,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <zip.h>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -23,42 +25,81 @@ const std::string FORGE_PROMOS_URL =
     std::string("https://") + "files.minecraftforge.net" +
     "/net/minecraftforge/forge/promotions_slim.json";
 
-const std::string FORGE_MAVEN_URL = std::string("https://") +
-                                    "maven.minecraftforge.net" +
-                                    "/net/minecraftforge/forge/";
+const std::string FORGE_MAVEN_URL =
+    std::string("https://") + "maven.minecraftforge.net" +
+    "/net/minecraftforge/forge/";
 
-std::string find_java_executable(const std::string &custom_path) {
-  if (!custom_path.empty() && fs::exists(custom_path)) {
-    return custom_path;
+bool extract_legacy_forge_installer(const fs::path &installer_jar,
+                                    const fs::path &meta_dir,
+                                    const std::string &expected_profile_id) {
+  int err = 0;
+  zip_t *archive = zip_open(installer_jar.string().c_str(), ZIP_RDONLY, &err);
+  if (!archive)
+    return false;
+
+  std::string install_profile_str;
+  zip_int64_t idx = zip_name_locate(archive, "install_profile.json", 0);
+  if (idx < 0) {
+    zip_close(archive);
+    return false;
   }
-#if defined(_WIN32)
-  if (const char *jh = std::getenv("JAVA_HOME")) {
-    fs::path p = fs::path(jh) / "bin" / "java.exe";
-    if (fs::exists(p))
-      return p.string();
+
+  zip_file_t *zf = zip_fopen_index(archive, idx, 0);
+  if (zf) {
+    char buf[8192];
+    zip_int64_t n = 0;
+    while ((n = zip_fread(zf, buf, sizeof(buf))) > 0) {
+      install_profile_str.append(buf, static_cast<size_t>(n));
+    }
+    zip_fclose(zf);
   }
-  const std::vector<fs::path> roots = {
-      "C:/Program Files/Java", "C:/Program Files/Eclipse Adoptium",
-      "C:/Program Files/Microsoft", "C:/Program Files/Zulu"};
-  for (const auto &root : roots) {
-    std::error_code ec;
-    if (!fs::exists(root, ec) || !fs::is_directory(root, ec))
-      continue;
-    for (const auto &entry : fs::directory_iterator(root, ec)) {
-      fs::path p = entry.path() / "bin" / "java.exe";
-      if (fs::exists(p, ec))
-        return p.string();
+
+  json ip_json = json::parse(install_profile_str);
+  if (!ip_json.contains("versionInfo") || !ip_json.contains("install")) {
+    zip_close(archive);
+    return false;
+  }
+
+  json version_info = ip_json["versionInfo"];
+  version_info["id"] = expected_profile_id;
+  fs::path forge_dir = meta_dir / "versions" / expected_profile_id;
+  fs::create_directories(forge_dir);
+  std::ofstream out_json(forge_dir / (expected_profile_id + ".json"));
+  out_json << version_info.dump(2);
+
+  std::string file_path_in_zip = ip_json["install"].value("filePath", "");
+  std::string maven_coord = ip_json["install"].value("path", "");
+
+  if (!file_path_in_zip.empty() && !maven_coord.empty()) {
+    std::string rel_lib_path =
+        nexus::core::ProfileResolver::maven_to_path(maven_coord);
+    fs::path dest_jar = meta_dir / "libraries" / rel_lib_path;
+    fs::create_directories(dest_jar.parent_path());
+
+    zip_int64_t jar_idx = zip_name_locate(archive, file_path_in_zip.c_str(), 0);
+    if (jar_idx >= 0) {
+      zip_file_t *jzf = zip_fopen_index(archive, jar_idx, 0);
+      if (jzf) {
+        std::ofstream jar_out(dest_jar, std::ios::binary);
+        char buf[8192];
+        zip_int64_t n = 0;
+        while ((n = zip_fread(jzf, buf, sizeof(buf))) > 0) {
+          jar_out.write(buf, n);
+        }
+        zip_fclose(jzf);
+      }
     }
   }
-  return "java.exe";
-#else
-  return "java";
-#endif
+
+  zip_close(archive);
+  return true;
 }
 
 void run_forge_installer(const std::string &java_bin,
                          const fs::path &installer_jar,
                          const fs::path &meta_dir) {
+  fs::path work_dir = installer_jar.parent_path();
+
 #if defined(_WIN32)
   std::string cmd = "\"" + java_bin + "\" -jar \"" + installer_jar.string() +
                     "\" --installClient \"" + meta_dir.string() + "\"";
@@ -68,8 +109,8 @@ void run_forge_installer(const std::string &java_bin,
   PROCESS_INFORMATION pi{};
 
   BOOL ok = CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE,
-                           CREATE_NO_WINDOW, nullptr, meta_dir.string().c_str(),
-                           &si, &pi);
+                           CREATE_NO_WINDOW, nullptr,
+                           work_dir.string().c_str(), &si, &pi);
   if (!ok) {
     throw std::runtime_error("Failed to start Forge installer (Win32 err " +
                              std::to_string(GetLastError()) + ")");
@@ -91,6 +132,9 @@ void run_forge_installer(const std::string &java_bin,
     throw std::runtime_error("fork() failed for Forge installer");
   }
   if (pid == 0) {
+    std::error_code ec;
+    fs::current_path(work_dir, ec);
+
     std::string jar_str = installer_jar.string();
     std::string meta_str = meta_dir.string();
     std::vector<char *> argv = {const_cast<char *>(java_bin.c_str()),
@@ -190,17 +234,40 @@ LaunchProfile ForgeLoader::install_version(const std::string &mc_version,
     fs::create_directories(temp_dir);
     fs::path installer_path = temp_dir / installer_name;
 
-    net::HttpClient::download_file(url, installer_path);
+    try {
+      net::HttpClient::download_file(url, installer_path);
+    } catch (const std::exception &) {
+      std::string legacy_artifact = artifact + "-" + mc_version;
+      std::string legacy_name = "forge-" + legacy_artifact + "-installer.jar";
+      std::string legacy_url =
+          FORGE_MAVEN_URL + legacy_artifact + "/" + legacy_name;
+      installer_path = temp_dir / legacy_name;
+      net::HttpClient::download_file(legacy_url, installer_path);
+    }
 
     if (on_progress) {
       on_progress(50, 100, "Running Forge installer (patching client)...");
     }
 
-    std::string java_bin = find_java_executable(java_path);
-    run_forge_installer(java_bin, installer_path, meta_dir);
+    std::string java_bin = java_path;
+    if (java_bin.empty() || java_bin == "java" || java_bin == "javaw") {
+      int req_java = core::JavaManager::get_required_java_version(mc_version);
+      java_bin =
+          core::JavaManager::ensure_java(req_java, meta_dir, false, on_progress);
+    }
+
+    try {
+      run_forge_installer(java_bin, installer_path, meta_dir);
+    } catch (const std::exception &) {
+      if (!extract_legacy_forge_installer(installer_path, meta_dir,
+                                          forge_profile_id)) {
+        throw;
+      }
+    }
 
     std::error_code ec;
     fs::remove(installer_path, ec);
+    fs::remove(installer_path.string() + ".log", ec);
 
     if (!fs::exists(forge_json_path)) {
       throw std::runtime_error(
