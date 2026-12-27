@@ -136,9 +136,16 @@ std::vector<std::string> GameLauncher::build_command(
     }
   }
 
-  if (!cp.empty())
-    cp += sep;
-  cp += fs::weakly_canonical(profile.client_jar_path).string();
+  bool is_modern_forge =
+      (profile.main_class.find("bootstrap") != std::string::npos) ||
+      (profile.main_class.find("modlauncher") != std::string::npos);
+
+  if (!is_modern_forge && !profile.client_jar_path.empty() &&
+      fs::exists(profile.client_jar_path)) {
+    if (!cp.empty())
+      cp += sep;
+    cp += fs::weakly_canonical(profile.client_jar_path).string();
+  }
 
   fs::path game_dir = settings.game_dir.empty()
                           ? (meta_dir.parent_path() / "instances" / profile.id)
@@ -161,7 +168,9 @@ std::vector<std::string> GameLauncher::build_command(
       {"classpath", cp},
       {"clientid", "0"},
       {"auth_xuid", "0"},
-      {"user_properties", "{}"}};
+      {"user_properties", "{}"},
+      {"library_directory", fs::weakly_canonical(meta_dir / "libraries").string()},
+      {"classpath_separator", std::string(1, sep)}};
 
   auto normalize_arg = [](std::string val) {
 #if defined(_WIN32)
