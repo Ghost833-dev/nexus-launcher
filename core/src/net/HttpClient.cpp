@@ -124,6 +124,8 @@ void HttpClient::download_file(const std::string &url, const std::filesystem::pa
     }
   }
 
+  std::error_code ec;
+  std::filesystem::remove(output_path, ec);
   std::filesystem::rename(temp_path, output_path);
 }
 
