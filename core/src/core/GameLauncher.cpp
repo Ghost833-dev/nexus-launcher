@@ -169,6 +169,8 @@ std::vector<std::string> GameLauncher::build_command(
       {"clientid", "0"},
       {"auth_xuid", "0"},
       {"user_properties", "{}"},
+      {"auth_session", player.access_token.empty() ? "offline" : player.access_token},
+      {"game_assets", fs::weakly_canonical(meta_dir / "assets" / "virtual" / "legacy").string()},
       {"library_directory", fs::weakly_canonical(meta_dir / "libraries").string()},
       {"classpath_separator", std::string(1, sep)}};
 
@@ -250,18 +252,31 @@ void GameLauncher::launch(const LaunchProfile &profile,
     }
   }
 
-  fs::path argfile_path = game_dir / "nexus_jvm_args.txt";
-  {
-    std::ofstream arg_out(argfile_path, std::ios::binary);
+  bool supports_argfile = (java_bin.find("java-8") == std::string::npos) &&
+                          (java_bin.find("1.8") == std::string::npos) &&
+                          (java_bin.find("jre8") == std::string::npos) &&
+                          (java_bin.find("jdk8") == std::string::npos);
+
+  std::string cmd_line;
+  if (supports_argfile) {
+    fs::path argfile_path = game_dir / "nexus_jvm_args.txt";
+    {
+      std::ofstream arg_out(argfile_path, std::ios::binary);
+      for (size_t i = 1; i < cmd.size(); ++i) {
+        std::string escaped = replace_all(cmd[i], "\\", "\\\\");
+        escaped = replace_all(escaped, "\"", "\\\"");
+        arg_out << "\"" << escaped << "\"\n";
+      }
+    }
+    cmd_line = "\"" + java_bin + "\" \"@" + argfile_path.string() + "\"";
+  } else {
+    cmd_line = "\"" + java_bin + "\"";
     for (size_t i = 1; i < cmd.size(); ++i) {
-      std::string escaped = replace_all(cmd[i], "\\", "\\\\");
-      escaped = replace_all(escaped, "\"", "\\\"");
-      arg_out << "\"" << escaped << "\"\n";
+      std::string arg = cmd[i];
+      arg = replace_all(arg, "\"", "\\\"");
+      cmd_line += " \"" + arg + "\"";
     }
   }
-
-  std::string cmd_line =
-      "\"" + java_bin + "\" \"@" + argfile_path.string() + "\"";
 
   fs::path log_path = game_dir / "minecraft_launch.log";
   SECURITY_ATTRIBUTES sa{};
@@ -288,13 +303,11 @@ void GameLauncher::launch(const LaunchProfile &profile,
   if (hLog != INVALID_HANDLE_VALUE) {
     CloseHandle(hLog);
   }
-
   if (!ok) {
     DWORD err = GetLastError();
     throw std::runtime_error("Win32 err " + std::to_string(err) +
                              " | bin: " + java_bin);
   }
-
   CloseHandle(pi.hProcess);
   CloseHandle(pi.hThread);
 #else
@@ -302,22 +315,18 @@ void GameLauncher::launch(const LaunchProfile &profile,
   if (pid < 0) {
     throw std::runtime_error("fork() failed while launching Minecraft");
   }
-
   if (pid == 0) {
     fs::current_path(game_dir);
-
     std::vector<char *> argv;
     argv.reserve(cmd.size() + 1);
     for (auto &s : cmd) {
       argv.push_back(s.data());
     }
     argv.push_back(nullptr);
-
     execvp(argv[0], argv.data());
     perror("execvp failed");
     _exit(127);
   }
 #endif
 }
-
 } // namespace nexus::core
