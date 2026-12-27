@@ -11,6 +11,7 @@ struct VersionItem {
   std::string id;
   std::string display_name;
   std::string mc_version;
+  std::string loader_version;
   LoaderType loader = LoaderType::Vanilla;
   bool is_installed = false;
 };
