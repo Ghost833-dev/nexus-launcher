@@ -1,5 +1,6 @@
 #include "nexus/core/ProfileResolver.h"
 #include <algorithm>
+#include <nlohmann/json.hpp>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -105,8 +106,8 @@ std::string ProfileResolver::maven_to_path(const std::string &coordinate,
 }
 
 LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_json,
-                                               const fs::path &meta_dir,
-                                               std::vector<net::DownloadTask> &out_tasks) {
+                                 const fs::path &meta_dir,
+                                 std::vector<net::DownloadTask> &out_tasks) {
   LaunchProfile profile;
   profile.id = version_json.at("id").get<std::string>();
   profile.main_class = version_json.at("mainClass").get<std::string>();
@@ -119,12 +120,8 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
 
   if (version_json.contains("downloads") && version_json["downloads"].contains("client")) {
     const auto &client_dl = version_json["downloads"]["client"];
-    out_tasks.push_back({
-        client_dl.at("url").get<std::string>(),
-        client_jar,
-        client_dl.value("sha1", ""),
-        profile.id + ".jar"
-    });
+    out_tasks.push_back({client_dl.at("url").get<std::string>(), client_jar,
+                         client_dl.value("sha1", ""), profile.id + ".jar"});
   }
 
   if (version_json.contains("assetIndex")) {
@@ -151,10 +148,13 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
 
         bool is_native = (rel_path.find("natives-") != std::string::npos) ||
                          (name.find(":natives-") != std::string::npos);
-        profile.libraries.push_back({name, dest.string(), art.value("url", ""), art.value("sha1", ""), is_native});
+        profile.libraries.push_back({name, dest.string(), art.value("url", ""),
+                                     art.value("sha1", ""), is_native});
 
         if (art.contains("url")) {
-          out_tasks.push_back({art["url"].get<std::string>(), dest, art.value("sha1", ""), dest.filename().string()});
+          out_tasks.push_back({art["url"].get<std::string>(), dest,
+                               art.value("sha1", ""),
+                               dest.filename().string()});
         }
       }
 
@@ -166,16 +166,21 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
           pos += arch_bits.length();
         }
 
-        if (lib.contains("downloads") && lib["downloads"].contains("classifiers") &&
+        if (lib.contains("downloads") &&
+            lib["downloads"].contains("classifiers") &&
             lib["downloads"]["classifiers"].contains(classifier)) {
           const auto &nat = lib["downloads"]["classifiers"][classifier];
           std::string rel_path = nat.value("path", maven_to_path(name, classifier));
           fs::path dest = libs_dir / rel_path;
 
-          profile.libraries.push_back({name + ":" + classifier, dest.string(), nat.value("url", ""), nat.value("sha1", ""), true});
+          profile.libraries.push_back({name + ":" + classifier, dest.string(),
+                                       nat.value("url", ""),
+                                       nat.value("sha1", ""), true});
 
           if (nat.contains("url")) {
-            out_tasks.push_back({nat["url"].get<std::string>(), dest, nat.value("sha1", ""), dest.filename().string()});
+            out_tasks.push_back({nat["url"].get<std::string>(), dest,
+                                 nat.value("sha1", ""),
+                                 dest.filename().string()});
           }
         }
       }
@@ -188,7 +193,8 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
       for (const auto &item : args["jvm"]) {
         if (item.is_string()) {
           profile.jvm_args.push_back(item.get<std::string>());
-        } else if (item.is_object() && is_rule_allowed(item.value("rules", nlohmann::json::array()))) {
+        } else if (item.is_object() && is_rule_allowed(item.value(
+                                           "rules", nlohmann::json::array()))) {
           if (item["value"].is_string()) {
             profile.jvm_args.push_back(item["value"].get<std::string>());
           } else if (item["value"].is_array()) {
@@ -203,7 +209,8 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
       for (const auto &item : args["game"]) {
         if (item.is_string()) {
           profile.game_args.push_back(item.get<std::string>());
-        } else if (item.is_object() && is_rule_allowed(item.value("rules", nlohmann::json::array()))) {
+        } else if (item.is_object() && is_rule_allowed(item.value(
+                                           "rules", nlohmann::json::array()))) {
           if (item["value"].is_string()) {
             profile.game_args.push_back(item["value"].get<std::string>());
           } else if (item["value"].is_array()) {
@@ -220,11 +227,128 @@ LaunchProfile ProfileResolver::resolve_vanilla(const nlohmann::json &version_jso
     while (ss >> arg) {
       profile.game_args.push_back(arg);
     }
-    profile.jvm_args = {"-Djava.library.path=${natives_directory}", "-cp", "${classpath}"};
+    profile.jvm_args = {"-Djava.library.path=${natives_directory}", "-cp",
+                        "${classpath}"};
   }
 
   return profile;
 }
 
-} // namespace nexus::core
+LaunchProfile ProfileResolver::resolve_forge(const nlohmann::json &forge_json,
+                                             const LaunchProfile &vanilla_profile,
+                                             const fs::path &meta_dir,
+                                             std::vector<net::DownloadTask> &tasks) {
+  LaunchProfile result = vanilla_profile;
+  result.id = forge_json.value("id", result.id);
 
+  if (forge_json.contains("mainClass")) {
+    result.main_class = forge_json["mainClass"].get<std::string>();
+  }
+
+  auto get_lib_key = [](const std::string &coord) -> std::string {
+    std::string clean = coord;
+    auto at_pos = clean.find('@');
+    if (at_pos != std::string::npos) {
+      clean = clean.substr(0, at_pos);
+    }
+    std::vector<std::string> parts;
+    std::stringstream ss(clean);
+    std::string item;
+    while (std::getline(ss, item, ':')) {
+      parts.push_back(item);
+    }
+    if (parts.size() < 2) return clean;
+    std::string key = parts[0] + ":" + parts[1];
+    if (parts.size() >= 4 && !parts[3].empty()) {
+      key += ":" + parts[3];
+    }
+    return key;
+  };
+
+  if (forge_json.contains("libraries") && forge_json["libraries"].is_array()) {
+    for (const auto &lib : forge_json["libraries"]) {
+      if (lib.contains("rules") && !is_rule_allowed(lib["rules"])) {
+        continue;
+      }
+
+      std::string name = lib.value("name", "");
+      if (name.empty()) continue;
+
+      std::string rel_path;
+      std::string url;
+      std::string sha1;
+
+      if (lib.contains("downloads") && lib["downloads"].contains("artifact")) {
+        const auto &art = lib["downloads"]["artifact"];
+        rel_path = art.value("path", maven_to_path(name));
+        url = art.value("url", "");
+        sha1 = art.value("sha1", "");
+      } else {
+        rel_path = maven_to_path(name);
+      }
+
+      fs::path full_path = meta_dir / "libraries" / rel_path;
+      if (!url.empty() && !fs::exists(full_path)) {
+        tasks.push_back({url, full_path, sha1, full_path.filename().string()});
+      }
+
+      bool is_native = (rel_path.find("natives-") != std::string::npos) ||
+                       (name.find(":natives-") != std::string::npos);
+
+      Library new_lib{name, full_path.string(), url, sha1, is_native};
+      std::string new_key = get_lib_key(name);
+
+      bool replaced = false;
+      for (auto &existing : result.libraries) {
+        if (get_lib_key(existing.name) == new_key) {
+          existing = new_lib;
+          replaced = true;
+          break;
+        }
+      }
+
+      if (!replaced) {
+        result.libraries.push_back(std::move(new_lib));
+      }
+    }
+  }
+
+  auto append_args = [&](const nlohmann::json &arr, std::vector<std::string> &target) {
+    if (!arr.is_array()) return;
+    for (const auto &item : arr) {
+      if (item.is_string()) {
+        target.push_back(item.get<std::string>());
+      } else if (item.is_object() &&
+                 is_rule_allowed(item.value("rules", nlohmann::json::array()))) {
+        if (item["value"].is_string()) {
+          target.push_back(item["value"].get<std::string>());
+        } else if (item["value"].is_array()) {
+          for (const auto &v : item["value"]) {
+            target.push_back(v.get<std::string>());
+          }
+        }
+      }
+    }
+  };
+
+  if (forge_json.contains("arguments")) {
+    const auto &args = forge_json["arguments"];
+    if (args.contains("jvm")) {
+      append_args(args["jvm"], result.jvm_args);
+    }
+    if (args.contains("game")) {
+      append_args(args["game"], result.game_args);
+    }
+  } else if (forge_json.contains("minecraftArguments")) {
+    result.game_args.clear();
+    std::stringstream ss(forge_json["minecraftArguments"].get<std::string>());
+    std::string arg;
+    while (ss >> arg) {
+      result.game_args.push_back(arg);
+    }
+  }
+
+  return result;
+}
+
+} // namespace nexus::core
