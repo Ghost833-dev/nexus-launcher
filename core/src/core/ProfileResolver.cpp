@@ -271,6 +271,11 @@ LaunchProfile ProfileResolver::resolve_forge(const nlohmann::json &forge_json,
         continue;
       }
 
+      if (lib.contains("clientreq") && lib["clientreq"].is_boolean() &&
+          !lib["clientreq"].get<bool>()) {
+        continue;
+      }
+
       std::string name = lib.value("name", "");
       if (name.empty()) continue;
 
@@ -285,6 +290,15 @@ LaunchProfile ProfileResolver::resolve_forge(const nlohmann::json &forge_json,
         sha1 = art.value("sha1", "");
       } else {
         rel_path = maven_to_path(name);
+        std::string base_repo =
+            lib.value("url", std::string("https://") + "libraries.minecraft.net" + "/");
+        if (!base_repo.empty() && base_repo.back() != '/') {
+          base_repo += '/';
+        }
+        if (base_repo.find("minecraftforge.net") != std::string::npos) {
+          base_repo = std::string("https://") + "maven.minecraftforge.net" + "/";
+        }
+        url = base_repo + rel_path;
       }
 
       fs::path full_path = meta_dir / "libraries" / rel_path;
