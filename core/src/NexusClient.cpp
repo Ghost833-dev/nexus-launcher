@@ -1,9 +1,11 @@
 #include "nexus/NexusClient.h"
 #include "nexus/core/GameLauncher.h"
+#include "nexus/loaders/ForgeLoader.h"
 #include "nexus/loaders/VanillaLoader.h"
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -68,6 +70,19 @@ void NexusClient::add_profile(const std::string &username) {
 
 std::vector<VersionItem> NexusClient::fetch_available_versions(bool include_snapshots) {
   auto manifest = loaders::VanillaLoader::fetch_manifest(meta_dir_);
+
+  std::unordered_map<std::string, loaders::ForgeVersionEntry> forge_by_mc;
+  try {
+    auto forge_entries = loaders::ForgeLoader::fetch_versions(meta_dir_);
+    for (auto &fe : forge_entries) {
+      auto it = forge_by_mc.find(fe.mc_version);
+      if (it == forge_by_mc.end() || fe.is_recommended) {
+        forge_by_mc[fe.mc_version] = std::move(fe);
+      }
+    }
+  } catch (...) {
+  }
+
   std::vector<VersionItem> items;
 
   for (const auto &v : manifest.versions) {
@@ -75,21 +90,35 @@ std::vector<VersionItem> NexusClient::fetch_available_versions(bool include_snap
       continue;
     }
 
-    VersionItem item;
-    item.id = v.id;
-    item.display_name = "Release " + v.id;
-    item.mc_version = v.id;
-    item.loader = LoaderType::Vanilla;
-    item.is_installed = is_version_installed(v.id);
-    items.push_back(std::move(item));
+    VersionItem vanilla_item;
+    vanilla_item.id = v.id;
+    vanilla_item.display_name = (v.type == "release" ? "Release " : "Snapshot ") + v.id;
+    vanilla_item.mc_version = v.id;
+    vanilla_item.loader = LoaderType::Vanilla;
+    vanilla_item.is_installed = is_version_installed(v.id);
+    items.push_back(std::move(vanilla_item));
+
+    auto forge_it = forge_by_mc.find(v.id);
+    if (forge_it != forge_by_mc.end()) {
+      const auto &fe = forge_it->second;
+      VersionItem forge_item;
+      forge_item.id = fe.full_id;
+      forge_item.display_name = "Forge " + fe.mc_version + " (" + fe.forge_version + ")";
+      forge_item.mc_version = fe.mc_version;
+      forge_item.loader_version = fe.forge_version;
+      forge_item.loader = LoaderType::Forge;
+      forge_item.is_installed = is_version_installed(fe.full_id);
+      items.push_back(std::move(forge_item));
+    }
   }
 
   return items;
 }
 
 bool NexusClient::is_version_installed(const std::string &version_id) const {
-  fs::path jar_path = meta_dir_ / "versions" / version_id / (version_id + ".jar");
-  return fs::exists(jar_path);
+  fs::path version_dir = meta_dir_ / "versions" / version_id;
+  return fs::exists(version_dir / (version_id + ".jar")) ||
+         fs::exists(version_dir / (version_id + ".json"));
 }
 
 fs::path NexusClient::get_instance_dir(const std::string &version_id) const {
@@ -102,12 +131,18 @@ void NexusClient::install_and_launch(const VersionItem &version,
                                        const PlayerProfile &profile,
                                        const LaunchSettings &settings,
                                        ProgressCallback on_progress) {
-  if (version.loader != LoaderType::Vanilla) {
-    throw std::runtime_error("Only Vanilla loader is implemented yet");
-  }
+  LaunchProfile launch_profile;
 
-  LaunchProfile launch_profile =
-      loaders::VanillaLoader::install_version(version.mc_version, meta_dir_, on_progress);
+  if (version.loader == LoaderType::Vanilla) {
+    launch_profile = loaders::VanillaLoader::install_version(
+        version.mc_version, meta_dir_, on_progress);
+  } else if (version.loader == LoaderType::Forge) {
+    launch_profile = loaders::ForgeLoader::install_version(
+        version.mc_version, version.loader_version, meta_dir_,
+        settings.java_path, on_progress);
+  } else {
+    throw std::runtime_error("Selected mod loader is not implemented yet");
+  }
 
   LaunchSettings effective_settings = settings;
   if (effective_settings.game_dir.empty()) {
@@ -115,7 +150,7 @@ void NexusClient::install_and_launch(const VersionItem &version,
   }
 
   if (on_progress) {
-    on_progress(100, 100, "Launching Minecraft " + version.mc_version + "...");
+    on_progress(100, 100, "Launching " + version.display_name + "...");
   }
   core::GameLauncher::launch(launch_profile, profile, effective_settings, meta_dir_);
 }
