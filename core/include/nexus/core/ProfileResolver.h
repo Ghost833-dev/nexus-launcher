@@ -19,6 +19,11 @@ public:
 
   static std::string maven_to_path(const std::string &coordinate,
                                    const std::string &classifier = "");
+
+  static LaunchProfile resolve_forge(const nlohmann::json &forge_json,
+                                     const LaunchProfile &vanilla_profile,
+                                     const std::filesystem::path &meta_dir,
+                                     std::vector<net::DownloadTask> &tasks);
 };
 
 } // namespace nexus::core
