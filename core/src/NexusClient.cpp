@@ -1,5 +1,6 @@
 #include "nexus/NexusClient.h"
 #include "nexus/core/GameLauncher.h"
+#include "nexus/core/JavaManager.h"
 #include "nexus/loaders/ForgeLoader.h"
 #include "nexus/loaders/VanillaLoader.h"
 #include <fstream>
@@ -149,9 +150,24 @@ void NexusClient::install_and_launch(const VersionItem &version,
     effective_settings.game_dir = get_instance_dir(version.id).string();
   }
 
+  if (effective_settings.java_path.empty() ||
+      effective_settings.java_path == "java" ||
+      effective_settings.java_path == "javaw") {
+    int req_java =
+        core::JavaManager::get_required_java_version(version.mc_version);
+#if defined(_WIN32)
+    effective_settings.java_path =
+        core::JavaManager::ensure_java(req_java, meta_dir_, true, on_progress);
+#else
+    effective_settings.java_path =
+        core::JavaManager::ensure_java(req_java, meta_dir_, false, on_progress);
+#endif
+  }
+
   if (on_progress) {
     on_progress(100, 100, "Launching " + version.display_name + "...");
   }
+
   core::GameLauncher::launch(launch_profile, profile, effective_settings, meta_dir_);
 }
 
