@@ -24,6 +24,11 @@ NexusClient::NexusClient(fs::path data_dir)
   if (!fs::exists(profiles_file)) {
     add_profile("Player");
   }
+
+  fs::path settings_file = data_dir_ / "settings.json";
+  if (!fs::exists(settings_file)) {
+    save_settings(LaunchSettings{});
+  }
 }
 
 std::vector<PlayerProfile> NexusClient::get_profiles() const {
@@ -66,6 +71,35 @@ void NexusClient::add_profile(const std::string &username) {
   }
 
   std::ofstream out(data_dir_ / "profiles.json");
+  out << j.dump(2);
+}
+
+LaunchSettings NexusClient::load_settings() const {
+  LaunchSettings settings;
+  fs::path settings_file = data_dir_ / "settings.json";
+  if (!fs::exists(settings_file)) {
+    return settings;
+  }
+
+  try {
+    std::ifstream in(settings_file);
+    json j = json::parse(in);
+    settings.max_ram_mb = j.value("max_ram_mb", settings.max_ram_mb);
+    settings.java_path = j.value("java_path", settings.java_path);
+    settings.game_dir = j.value("game_dir", settings.game_dir);
+  } catch (...) {
+  }
+  return settings;
+}
+
+void NexusClient::save_settings(const LaunchSettings &settings) const {
+  json j = {
+      {"max_ram_mb", settings.max_ram_mb},
+      {"java_path", settings.java_path},
+      {"game_dir", settings.game_dir}
+  };
+
+  std::ofstream out(data_dir_ / "settings.json");
   out << j.dump(2);
 }
 
@@ -145,7 +179,16 @@ void NexusClient::install_and_launch(const VersionItem &version,
     throw std::runtime_error("Selected mod loader is not implemented yet");
   }
 
+  LaunchSettings saved = load_settings();
   LaunchSettings effective_settings = settings;
+  if (effective_settings.max_ram_mb == 4096 && saved.max_ram_mb != 4096) {
+    effective_settings.max_ram_mb = saved.max_ram_mb;
+  }
+  if ((effective_settings.java_path.empty() || effective_settings.java_path == "java") &&
+      !saved.java_path.empty() && saved.java_path != "java") {
+    effective_settings.java_path = saved.java_path;
+  }
+
   if (effective_settings.game_dir.empty()) {
     effective_settings.game_dir = get_instance_dir(version.id).string();
   }
