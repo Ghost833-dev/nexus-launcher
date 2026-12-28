@@ -31,6 +31,8 @@ public:
   std::filesystem::path get_instance_dir(const std::string &version_id) const;
   void import_mrpack(const std::filesystem::path &mrpack_path,
                      ProgressCallback on_progress = nullptr);
+  LaunchSettings load_settings() const;
+  void save_settings(const LaunchSettings &settings) const;
 
 private:
   std::filesystem::path data_dir_;
